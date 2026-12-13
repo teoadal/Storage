@@ -39,7 +39,7 @@ public sealed partial class S3Client
 			return await DeleteBatch(keys, 0, keys.Count, ct).ConfigureAwait(false);
 		}
 
-		var deleted = _deleteMode == DeleteMode.Verbose ? new List<string>(keys.Count) : null;
+		var deleted = _deleteMode == BatchDeleteMode.Verbose ? new List<string>(keys.Count) : null;
 		var errors = new List<DeleteError>();
 
 		for (var start = 0; start < keys.Count; start += MaxDeleteBatchSize)
@@ -112,7 +112,7 @@ public sealed partial class S3Client
 	{
 		var builder = StringUtils.GetBuilder();
 
-		builder.Append(_deleteMode == DeleteMode.Quiet
+		builder.Append(_deleteMode == BatchDeleteMode.Quiet
 			? "<Delete><Quiet>true</Quiet>"
 			: "<Delete><Quiet>false</Quiet>");
 
@@ -128,9 +128,9 @@ public sealed partial class S3Client
 		return builder.Flush();
 	}
 
-	internal static (string[] deleted, DeleteError[] errors) ParseDeleteResult(Stream responseStream, DeleteMode mode)
+	internal static (string[] deleted, DeleteError[] errors) ParseDeleteResult(Stream responseStream, BatchDeleteMode mode)
 	{
-		var deleted = mode == DeleteMode.Verbose ? new List<string>() : null;
+		var deleted = mode == BatchDeleteMode.Verbose ? new List<string>() : null;
 		List<DeleteError>? errors = null;
 
 		var settings = new XmlReaderSettings

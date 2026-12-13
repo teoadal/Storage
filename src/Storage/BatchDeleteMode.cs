@@ -3,7 +3,7 @@ namespace Storage;
 /// <summary>
 /// Режим ответа S3 при пакетном удалении объектов.
 /// </summary>
-public enum DeleteMode
+public enum BatchDeleteMode
 {
 	/// <summary>
 	/// Стандартный режим (&lt;Quiet&gt;false&lt;/Quiet&gt;): S3 возвращает и список удалённых ключей, и список ошибок.

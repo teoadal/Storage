@@ -25,7 +25,7 @@ public sealed class DeleteResultParserShould
 			""";
 
 		using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
-		var (deleted, errors) = S3Client.ParseDeleteResult(stream, DeleteMode.Verbose);
+		var (deleted, errors) = S3Client.ParseDeleteResult(stream, BatchDeleteMode.Verbose);
 
 		deleted
 			.Should().BeEquivalentTo(["folder/ok-1.txt", "folder/a & b.txt"]);
@@ -58,7 +58,7 @@ public sealed class DeleteResultParserShould
 			""";
 
 		using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
-		var (deleted, errors) = S3Client.ParseDeleteResult(stream, DeleteMode.Quiet);
+		var (deleted, errors) = S3Client.ParseDeleteResult(stream, BatchDeleteMode.Quiet);
 
 		deleted
 			.Should().BeEmpty();
@@ -79,7 +79,7 @@ public sealed class DeleteResultParserShould
 		""";
 
 		using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
-		var (deleted, errors) = S3Client.ParseDeleteResult(stream, DeleteMode.Quiet);
+		var (deleted, errors) = S3Client.ParseDeleteResult(stream, BatchDeleteMode.Quiet);
 
 		deleted
 			.Should().BeEmpty();

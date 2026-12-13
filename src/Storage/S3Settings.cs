@@ -1,4 +1,4 @@
-﻿namespace Storage;
+namespace Storage;
 
 /// <summary>
 /// Настройки подключения и взаимодействия с S3-совместимым хранилищем.
@@ -53,5 +53,5 @@ public sealed class S3Settings
 	/// <summary>
 	/// Режим ответа S3 при пакетном удалении объектов.
 	/// </summary>
-	public DeleteMode DeleteMode { get; init; } = DeleteMode.Verbose;
+	public BatchDeleteMode BatchDeleteMode { get; init; } = BatchDeleteMode.Verbose;
 }

@@ -58,7 +58,7 @@ public sealed class BatchDeleteShould : IClassFixture<StorageFixture>
 		var quietClient = TestHelper.CloneClient(
 			_fixture,
 			bucket: _fixture.Settings.Bucket,
-			deleteMode: DeleteMode.Quiet);
+			batchDeleteMode: BatchDeleteMode.Quiet);
 
 		var fileNames = new[]
 		{

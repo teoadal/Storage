@@ -14,7 +14,7 @@ public static class TestHelper
 		StorageFixture fixture,
 		string? bucket = null,
 		HttpClient? client = null,
-		DeleteMode deleteMode = DeleteMode.Verbose)
+		BatchDeleteMode batchDeleteMode = BatchDeleteMode.Verbose)
 	{
 		var settings = fixture.Settings;
 		var clonedSettings = new S3Settings
@@ -25,7 +25,7 @@ public static class TestHelper
 			Port = settings.Port,
 			SecretKey = settings.SecretKey,
 			UseHttps = settings.UseHttps,
-			DeleteMode = deleteMode
+			BatchDeleteMode = batchDeleteMode
 		};
 
 		return new S3Client(clonedSettings, client ?? fixture.HttpClient);

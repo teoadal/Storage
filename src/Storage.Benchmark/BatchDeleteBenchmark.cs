@@ -61,7 +61,7 @@ public class BatchDeleteBenchmark
 			Service = settings.Service,
 			UseHttp2 = settings.UseHttp2,
 			UseHttps = settings.UseHttps,
-			DeleteMode = DeleteMode.Verbose
+			BatchDeleteMode = BatchDeleteMode.Verbose
 		});
 
 		_s3QuietClient = BenchmarkHelper.CreateStoragesClient(new S3Settings
@@ -75,7 +75,7 @@ public class BatchDeleteBenchmark
 			Service = settings.Service,
 			UseHttp2 = settings.UseHttp2,
 			UseHttps = settings.UseHttps,
-			DeleteMode = DeleteMode.Quiet
+			BatchDeleteMode = BatchDeleteMode.Quiet
 		});
 
 		BenchmarkHelper.EnsureBucketExists(_s3VerboseClient, _cancellation);

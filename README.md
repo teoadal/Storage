@@ -36,12 +36,13 @@ var storageClient = new S3Client(new S3Settings
 {
     AccessKey = "ROOTUSER",
     Bucket = "mybucket",
-    EndPoint = "localhost",     // для Yandex.Objects это "storage.yandexcloud.net"
-    Port = 9000,                // стандартный порт Minio - 9000, для Yandex.Objects указывать не нужно
+    EndPoint = "localhost",                     // Для Yandex.Objects это "storage.yandexcloud.net".
+    Port = 9000,                                // Стандартный порт Minio - 9000, для Yandex.Objects указывать не нужно.
     SecretKey = "ChangeMe123",
-    UseHttps = false,           // для Yandex.Objects укажите true
-    UseHttp2 = false            // Yandex.Objects позволяет работать по HTTP2, можете указать true
-})
+    UseHttps = false,                           // Для Yandex.Objects укажите true.
+    UseHttp2 = false,                           // Yandex.Objects позволяет работать по HTTP2, можете указать true.
+    BatchDeleteMode = BatchDeleteMode.Verbose   // Режим ответа S3 при пакетном удалении объектов: Verbose или Quiet.
+});
 ```
 Также, в конструктор клиента можно передать имплементацию интерфейса `IArrayPool`, которая позволяет тонко настроить переиспользование массивов клиента.
 
@@ -195,6 +196,10 @@ var deleteResult = await storageClient.DeleteFiles(new[] { fileName1, fileName2 
 4. Свойство `BigFilePath` файла `appsettings.json` сейчас не заполнено. Его можно использовать для загрузки реального
    файла (больше 100МБ). Если свойство не заполнено, то тест сгенерирует случайную последовательность байт размером
    123МБ в памяти.
+5. Запустить бенчмарки можно следующим образом:
+    ```
+    dotnet run -c Release --project src/Storage.Benchmark -- --filter *BatchDeleteBenchmark*
+    ```
 
 ## Вопросы
 

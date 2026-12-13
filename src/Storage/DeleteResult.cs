@@ -6,7 +6,7 @@ namespace Storage;
 public sealed class DeleteResult
 {
 	/// <summary>
-	/// Успешно удалённые ключи (пустой массив в режиме <see cref="DeleteMode.Quiet"/>).
+	/// Успешно удалённые ключи (пустой массив в режиме <see cref="BatchDeleteMode.Quiet"/>).
 	/// </summary>
 	public IReadOnlyList<string> Deleted { get; init; } = [];
 
