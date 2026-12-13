@@ -1,0 +1,212 @@
+using Storage.Utils;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Xml;
+
+namespace Storage;
+
+/// <summary>
+/// Функции пакетного удаления объектов.
+/// </summary>
+public sealed partial class S3Client
+{
+	private const int MaxDeleteBatchSize = 1000;
+
+	/// <summary>
+	/// Пакетно удаляет объекты из S3-хранилища (до 1000 ключей за один HTTP-запрос).
+	/// </summary>
+	/// <param name="fileNames">Список имён файлов для удаления.</param>
+	/// <param name="ct">Токен отмены операции.</param>
+	/// <returns>Результат пакетного удаления.</returns>
+	public Task<DeleteResult> DeleteFiles(IEnumerable<string> fileNames, CancellationToken ct = default)
+	{
+		ArgumentNullException.ThrowIfNull(fileNames);
+		return DeleteFilesCore(fileNames, ct);
+	}
+
+	private async Task<DeleteResult> DeleteFilesCore(IEnumerable<string> fileNames, CancellationToken ct)
+	{
+		var keys = fileNames as IReadOnlyList<string> ?? fileNames.ToArray();
+		if (keys.Count == 0)
+		{
+			return new DeleteResult();
+		}
+
+		// Оптимизация: если ключей <= 1000 (самый частый случай), не аллоцируем промежуточные списки.
+		if (keys.Count <= MaxDeleteBatchSize)
+		{
+			return await DeleteBatch(keys, 0, keys.Count, ct).ConfigureAwait(false);
+		}
+
+		var deleted = _deleteMode == DeleteMode.Verbose ? new List<string>(keys.Count) : null;
+		var errors = new List<DeleteError>();
+
+		for (var start = 0; start < keys.Count; start += MaxDeleteBatchSize)
+		{
+			var end = Math.Min(start + MaxDeleteBatchSize, keys.Count);
+			var batchResult = await DeleteBatch(keys, start, end, ct).ConfigureAwait(false);
+
+			if (deleted is not null && batchResult.Deleted.Count > 0)
+			{
+				deleted.AddRange(batchResult.Deleted);
+			}
+
+			if (batchResult.Errors.Count > 0)
+			{
+				errors.AddRange(batchResult.Errors);
+			}
+		}
+
+		return new DeleteResult
+		{
+			Deleted = deleted is not null ? deleted.ToArray() : [],
+			Errors = errors.Count > 0 ? errors.ToArray() : []
+		};
+	}
+
+	private async Task<DeleteResult> DeleteBatch(IReadOnlyList<string> keys, int start, int end, CancellationToken ct)
+	{
+		var url = $"{_bucket}?delete";
+		var xmlBody = BuildDeleteXml(keys, start, end);
+
+		var byteCount = Encoding.UTF8.GetByteCount(xmlBody);
+		var payloadBytes = ArrayPool.Rent<byte>(byteCount);
+
+		try
+		{
+			var encodedLength = Encoding.UTF8.GetBytes(xmlBody, payloadBytes);
+			var payloadSpan = payloadBytes.AsSpan(0, encodedLength);
+
+			var md5Hash = MD5.HashData(payloadSpan);
+			var payloadHash = HashHelper.GetPayloadHash(payloadSpan, ArrayPool);
+
+			using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(url, UriKind.Absolute));
+			using var content = new ByteArrayContent(payloadBytes, 0, encodedLength);
+			content.Headers.ContentType = new MediaTypeHeaderValue("application/xml") { CharSet = "utf-8" };
+			content.Headers.ContentMD5 = md5Hash;
+			request.Content = content;
+
+			using var response = await Send(request, payloadHash, ct).ConfigureAwait(false);
+			if (response.StatusCode != HttpStatusCode.OK)
+			{
+				Errors.UnexpectedResult(response);
+			}
+
+			await using var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+			var (deleted, errs) = ParseDeleteResult(responseStream, _deleteMode);
+
+			return new DeleteResult
+			{
+				Deleted = deleted,
+				Errors = errs
+			};
+		}
+		finally
+		{
+			ArrayPool.Return(payloadBytes);
+		}
+	}
+
+	private string BuildDeleteXml(IReadOnlyList<string> keys, int start, int end)
+	{
+		var builder = StringUtils.GetBuilder();
+
+		builder.Append(_deleteMode == DeleteMode.Quiet
+			? "<Delete><Quiet>true</Quiet>"
+			: "<Delete><Quiet>false</Quiet>");
+
+		for (var i = start; i < end; i++)
+		{
+			builder.Append("<Object><Key>");
+			builder.AppendXmlEscaped(keys[i]);
+			builder.Append("</Key></Object>");
+		}
+
+		builder.Append("</Delete>");
+
+		return builder.Flush();
+	}
+
+	private static (string[] deleted, DeleteError[] errors) ParseDeleteResult(Stream responseStream, DeleteMode mode)
+	{
+		var deleted = mode == DeleteMode.Verbose ? new List<string>() : null;
+		List<DeleteError>? errors = null;
+
+		var settings = new XmlReaderSettings
+		{
+			IgnoreWhitespace = true,
+			IgnoreComments = true,
+			DtdProcessing = DtdProcessing.Prohibit
+		};
+
+		using var reader = XmlReader.Create(responseStream, settings);
+
+		while (reader.Read())
+		{
+			if (reader.NodeType != XmlNodeType.Element)
+			{
+				continue;
+			}
+
+			if (deleted is not null && reader.LocalName == "Deleted")
+			{
+				string? key = null;
+				using var subtree = reader.ReadSubtree();
+				while (subtree.Read())
+				{
+					if (subtree.NodeType == XmlNodeType.Element && subtree.LocalName == "Key")
+					{
+						key = subtree.ReadElementContentAsString();
+					}
+				}
+
+				if (!string.IsNullOrEmpty(key))
+				{
+					deleted.Add(key);
+				}
+			}
+			else if (reader.LocalName == "Error")
+			{
+				var key = string.Empty;
+				var code = string.Empty;
+				string? message = null;
+
+				using var subtree = reader.ReadSubtree();
+				while (subtree.Read())
+				{
+					if (subtree.NodeType != XmlNodeType.Element)
+					{
+						continue;
+					}
+
+					switch (subtree.LocalName)
+					{
+						case "Key":
+							key = subtree.ReadElementContentAsString();
+							break;
+						case "Code":
+							code = subtree.ReadElementContentAsString();
+							break;
+						case "Message":
+							message = subtree.ReadElementContentAsString();
+							break;
+					}
+				}
+
+				errors ??= new List<DeleteError>();
+				errors.Add(new DeleteError
+				{
+					Key = key,
+					Code = code,
+					Message = message
+				});
+			}
+		}
+
+		return (
+			deleted is { Count: > 0 } ? deleted.ToArray() : [],
+			errors is { Count: > 0 } ? errors.ToArray() : []
+		);
+	}
+}

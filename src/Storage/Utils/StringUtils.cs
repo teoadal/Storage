@@ -65,4 +65,22 @@ internal static class StringUtils
 		Interlocked.Exchange(ref _sharedBuilder, builder);
 		return result;
 	}
+
+	[SkipLocalsInit]
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	public static void AppendXmlEscaped(this StringBuilder builder, ReadOnlySpan<char> value)
+	{
+		foreach (var ch in value)
+		{
+			switch (ch)
+			{
+				case '&':  builder.Append("&amp;"); break;
+				case '<':  builder.Append("&lt;"); break;
+				case '>':  builder.Append("&gt;"); break;
+				case '"':  builder.Append("&quot;"); break;
+				case '\'': builder.Append("&apos;"); break;
+				default:   builder.Append(ch); break;
+			}
+		}
+	}
 }

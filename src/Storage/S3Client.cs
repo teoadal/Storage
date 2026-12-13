@@ -29,6 +29,7 @@ public sealed partial class S3Client
 	private readonly HttpDescription _httpDescription;
 	private readonly Signature _signature;
 	private readonly bool _useHttp2;
+	private readonly DeleteMode _deleteMode;
 
 	private bool _disposed;
 
@@ -52,6 +53,7 @@ public sealed partial class S3Client
 			S3Headers);
 		_signature = new Signature(_httpDescription, settings.SecretKey, settings.Region, settings.Service);
 		_useHttp2 = settings.UseHttp2;
+		_deleteMode = settings.DeleteMode;
 	}
 
 	/// <summary>
