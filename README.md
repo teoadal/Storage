@@ -180,6 +180,11 @@ Console.WriteLine("Файл удалён, если он, конечно, сущ�
 
 ```csharp
 var deleteResult = await storageClient.DeleteFiles(new[] { fileName1, fileName2 }, cancellationToken);
+
+if (deleteResult.HasErrors)
+{
+    Console.WriteLine($"Не удалось удалить {deleteResult.Errors.Count} файлов");
+}
 ```
 
 Если передать более 1000 ключей, клиент автоматически разобьёт список на батчи по 1000 элементов.
@@ -196,10 +201,7 @@ var deleteResult = await storageClient.DeleteFiles(new[] { fileName1, fileName2 
 4. Свойство `BigFilePath` файла `appsettings.json` сейчас не заполнено. Его можно использовать для загрузки реального
    файла (больше 100МБ). Если свойство не заполнено, то тест сгенерирует случайную последовательность байт размером
    123МБ в памяти.
-5. Запустить бенчмарки можно следующим образом:
-    ```
-    dotnet run -c Release --project src/Storage.Benchmark -- --filter *BatchDeleteBenchmark*
-    ```
+5. Запустить бенчмарки можно следующим образом: `dotnet run -c Release --project src/Storage.Benchmark -- --filter *` (или указать конкретный класс, например `--filter *S3Benchmark*`).
 
 ## Вопросы
 
