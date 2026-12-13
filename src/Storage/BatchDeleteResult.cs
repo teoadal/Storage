@@ -3,7 +3,7 @@ namespace Storage;
 /// <summary>
 /// Результат пакетного удаления объектов.
 /// </summary>
-public sealed class DeleteResult
+public sealed class BatchDeleteResult
 {
 	/// <summary>
 	/// Успешно удалённые ключи (пустой массив в режиме <see cref="BatchDeleteMode.Quiet"/>).
@@ -13,7 +13,7 @@ public sealed class DeleteResult
 	/// <summary>
 	/// Ошибки удаления отдельных объектов.
 	/// </summary>
-	public IReadOnlyList<DeleteError> Errors { get; init; } = [];
+	public IReadOnlyList<BatchDeleteError> Errors { get; init; } = [];
 
 	/// <summary>
 	/// Были ли ошибки при удалении.

@@ -19,18 +19,18 @@ public sealed partial class S3Client
 	/// <param name="fileNames">Список имён файлов для удаления.</param>
 	/// <param name="ct">Токен отмены операции.</param>
 	/// <returns>Результат пакетного удаления.</returns>
-	public Task<DeleteResult> DeleteFiles(IEnumerable<string> fileNames, CancellationToken ct = default)
+	public Task<BatchDeleteResult> DeleteFiles(IEnumerable<string> fileNames, CancellationToken ct = default)
 	{
 		ArgumentNullException.ThrowIfNull(fileNames);
 		return DeleteFilesCore(fileNames, ct);
 	}
 
-	private async Task<DeleteResult> DeleteFilesCore(IEnumerable<string> fileNames, CancellationToken ct)
+	private async Task<BatchDeleteResult> DeleteFilesCore(IEnumerable<string> fileNames, CancellationToken ct)
 	{
 		var keys = fileNames as IReadOnlyList<string> ?? fileNames.ToArray();
 		if (keys.Count == 0)
 		{
-			return new DeleteResult();
+			return new BatchDeleteResult();
 		}
 
 		// Оптимизация: если ключей <= 1000 (самый частый случай), не аллоцируем промежуточные списки.
@@ -40,7 +40,7 @@ public sealed partial class S3Client
 		}
 
 		var deleted = _deleteMode == BatchDeleteMode.Verbose ? new List<string>(keys.Count) : null;
-		var errors = new List<DeleteError>();
+		var errors = new List<BatchDeleteError>();
 
 		for (var start = 0; start < keys.Count; start += MaxDeleteBatchSize)
 		{
@@ -58,14 +58,14 @@ public sealed partial class S3Client
 			}
 		}
 
-		return new DeleteResult
+		return new BatchDeleteResult
 		{
 			Deleted = deleted is not null ? deleted.ToArray() : [],
 			Errors = errors.Count > 0 ? errors.ToArray() : []
 		};
 	}
 
-	private async Task<DeleteResult> DeleteBatch(IReadOnlyList<string> keys, int start, int end, CancellationToken ct)
+	private async Task<BatchDeleteResult> DeleteBatch(IReadOnlyList<string> keys, int start, int end, CancellationToken ct)
 	{
 		var url = $"{_bucket}?delete";
 		var xmlBody = BuildDeleteXml(keys, start, end);
@@ -96,7 +96,7 @@ public sealed partial class S3Client
 			await using var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
 			var (deleted, errs) = ParseDeleteResult(responseStream, _deleteMode);
 
-			return new DeleteResult
+			return new BatchDeleteResult
 			{
 				Deleted = deleted,
 				Errors = errs
@@ -128,10 +128,10 @@ public sealed partial class S3Client
 		return builder.Flush();
 	}
 
-	internal static (string[] deleted, DeleteError[] errors) ParseDeleteResult(Stream responseStream, BatchDeleteMode mode)
+	internal static (string[] deleted, BatchDeleteError[] errors) ParseDeleteResult(Stream responseStream, BatchDeleteMode mode)
 	{
 		var deleted = mode == BatchDeleteMode.Verbose ? new List<string>() : null;
-		List<DeleteError>? errors = null;
+		List<BatchDeleteError>? errors = null;
 
 		var settings = new XmlReaderSettings
 		{
@@ -198,7 +198,7 @@ public sealed partial class S3Client
 					else if (inError && reader.LocalName == "Error")
 					{
 						errors ??= [];
-						errors.Add(new DeleteError
+						errors.Add(new BatchDeleteError
 						{
 							Key = key,
 							Code = code,

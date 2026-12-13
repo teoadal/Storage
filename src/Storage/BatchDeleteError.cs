@@ -1,9 +1,9 @@
 namespace Storage;
 
 /// <summary>
-/// Информация об ошибке удаления отдельного объекта.
+/// Информация об ошибке удаления отдельного объекта при пакетном удалении.
 /// </summary>
-public sealed class DeleteError
+public sealed class BatchDeleteError
 {
 	/// <summary>
 	/// Ключ объекта, который не удалось удалить.
