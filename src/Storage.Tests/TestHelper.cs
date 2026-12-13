@@ -10,7 +10,11 @@ public static class TestHelper
 	public const string SecretKey = "ChangeMe123";
 	public const string Username = "ROOTUSER";
 
-	public static S3Client CloneClient(StorageFixture fixture, string? bucket = null,  HttpClient? client = null)
+	public static S3Client CloneClient(
+		StorageFixture fixture,
+		string? bucket = null,
+		HttpClient? client = null,
+		DeleteMode deleteMode = DeleteMode.Verbose)
 	{
 		var settings = fixture.Settings;
 		var clonedSettings = new S3Settings
@@ -21,6 +25,7 @@ public static class TestHelper
 			Port = settings.Port,
 			SecretKey = settings.SecretKey,
 			UseHttps = settings.UseHttps,
+			DeleteMode = deleteMode
 		};
 
 		return new S3Client(clonedSettings, client ?? fixture.HttpClient);

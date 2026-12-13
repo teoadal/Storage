@@ -128,7 +128,7 @@ public sealed partial class S3Client
 		return builder.Flush();
 	}
 
-	private static (string[] deleted, DeleteError[] errors) ParseDeleteResult(Stream responseStream, DeleteMode mode)
+	internal static (string[] deleted, DeleteError[] errors) ParseDeleteResult(Stream responseStream, DeleteMode mode)
 	{
 		var deleted = mode == DeleteMode.Verbose ? new List<string>() : null;
 		List<DeleteError>? errors = null;
@@ -142,65 +142,74 @@ public sealed partial class S3Client
 
 		using var reader = XmlReader.Create(responseStream, settings);
 
+		var inDeleted = false;
+		var inError = false;
+		string? currentTag = null;
+		var key = string.Empty;
+		var code = string.Empty;
+		string? message = null;
+
 		while (reader.Read())
 		{
-			if (reader.NodeType != XmlNodeType.Element)
+			switch (reader.NodeType)
 			{
-				continue;
-			}
-
-			if (deleted is not null && reader.LocalName == "Deleted")
-			{
-				string? key = null;
-				using var subtree = reader.ReadSubtree();
-				while (subtree.Read())
-				{
-					if (subtree.NodeType == XmlNodeType.Element && subtree.LocalName == "Key")
+				case XmlNodeType.Element:
+					currentTag = reader.LocalName;
+					if (currentTag == "Deleted")
 					{
-						key = subtree.ReadElementContentAsString();
+						inDeleted = true;
+						key = string.Empty;
 					}
-				}
-
-				if (!string.IsNullOrEmpty(key))
-				{
-					deleted.Add(key);
-				}
-			}
-			else if (reader.LocalName == "Error")
-			{
-				var key = string.Empty;
-				var code = string.Empty;
-				string? message = null;
-
-				using var subtree = reader.ReadSubtree();
-				while (subtree.Read())
-				{
-					if (subtree.NodeType != XmlNodeType.Element)
+					else if (currentTag == "Error")
 					{
-						continue;
+						inError = true;
+						key = string.Empty;
+						code = string.Empty;
+						message = null;
 					}
+					break;
 
-					switch (subtree.LocalName)
+				case XmlNodeType.Text:
+					if (inDeleted && currentTag == "Key")
 					{
-						case "Key":
-							key = subtree.ReadElementContentAsString();
-							break;
-						case "Code":
-							code = subtree.ReadElementContentAsString();
-							break;
-						case "Message":
-							message = subtree.ReadElementContentAsString();
-							break;
+						key = reader.Value;
 					}
-				}
+					else if (inError)
+					{
+						switch (currentTag)
+						{
+							case "Key": key = reader.Value; break;
+							case "Code": code = reader.Value; break;
+							case "Message": message = reader.Value; break;
+						}
+					}
+					break;
 
-				errors ??= new List<DeleteError>();
-				errors.Add(new DeleteError
-				{
-					Key = key,
-					Code = code,
-					Message = message
-				});
+				case XmlNodeType.EndElement:
+					if (inDeleted && reader.LocalName == "Deleted")
+					{
+						if (deleted is not null && !string.IsNullOrEmpty(key))
+						{
+							deleted.Add(key);
+						}
+
+						inDeleted = false;
+					}
+					else if (inError && reader.LocalName == "Error")
+					{
+						errors ??= [];
+						errors.Add(new DeleteError
+						{
+							Key = key,
+							Code = code,
+							Message = message
+						});
+
+						inError = false;
+					}
+
+					currentTag = null;
+					break;
 			}
 		}
 
