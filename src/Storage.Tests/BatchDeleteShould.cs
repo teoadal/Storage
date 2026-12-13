@@ -197,6 +197,31 @@ public sealed class BatchDeleteShould : IClassFixture<StorageFixture>
 			.Should().ThrowAsync<ArgumentNullException>();
 	}
 
+	[Fact]
+	public async Task ThrowWhenBucketDoesNotExist()
+	{
+		// don't dispose it
+		var notExistsBucketClient = TestHelper.CloneClient(_fixture);
+		var fileNames = new[] { _fixture.Create<string>() };
+
+		var act = () => notExistsBucketClient.DeleteFiles(fileNames, _ct);
+
+		await act
+			.Should().ThrowAsync<Exception>();
+	}
+
+	[Fact]
+	public async Task ThrowWhenCancellationRequested()
+	{
+		using var cts = new CancellationTokenSource();
+		await cts.CancelAsync();
+
+		var act = () => _client.DeleteFiles(["file.txt"], cts.Token);
+
+		await act
+			.Should().ThrowAsync<OperationCanceledException>();
+	}
+
 	private async Task CreateTestFile(string fileName)
 	{
 		using var stream = new MemoryStream(Encoding.UTF8.GetBytes("test-content"));

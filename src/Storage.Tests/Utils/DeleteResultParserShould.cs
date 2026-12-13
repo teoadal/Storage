@@ -69,4 +69,22 @@ public sealed class DeleteResultParserShould
 		errors[0].Key
 			.Should().Be("broken.txt");
 	}
+
+	[Fact]
+	public void ParseEmptyDeleteResultInQuietMode()
+	{
+		const string xml = """
+		<?xml version="1.0" encoding="UTF-8"?>
+		<DeleteResult xmlns="http://amazonaws.com" />
+		""";
+
+		using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+		var (deleted, errors) = S3Client.ParseDeleteResult(stream, DeleteMode.Quiet);
+
+		deleted
+			.Should().BeEmpty();
+
+		errors
+			.Should().BeEmpty();
+	}
 }
