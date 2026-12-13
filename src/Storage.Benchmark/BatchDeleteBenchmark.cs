@@ -8,7 +8,7 @@ using Storage.Benchmark.Utils;
 
 namespace Storage.Benchmark;
 
-[SimpleJob]
+[SimpleJob(RuntimeMoniker.Net80)]
 [MeanColumn]
 [MemoryDiagnoser]
 public class BatchDeleteBenchmark
