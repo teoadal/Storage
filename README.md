@@ -6,7 +6,7 @@
 
 # Клиент для S3
 
-Привет! Это обертка над HttpClient для работы с S3 хранилищами. Мотивация создания была простейшей - я не понимал,
+Привет! Это обертка над `HttpClient` для работы с S3 хранилищами. Мотивация создания была простейшей - я не понимал,
 почему клиенты [AWS](https://docs.aws.amazon.com/sdk-for-net/v3/developer-guide/welcome.html) (4.0.0)
 и [Minio](https://github.com/minio/minio-dotnet) (6.0.4) потребляют так много памяти. Результат экспериментов: скорость
 почти как у AWS, а потребление памяти почти в 150 раз меньше, чем клиент для Minio (и в 17 для AWS).
@@ -36,12 +36,13 @@ var storageClient = new S3Client(new S3Settings
 {
     AccessKey = "ROOTUSER",
     Bucket = "mybucket",
-    EndPoint = "localhost",     // для Yandex.Objects это "storage.yandexcloud.net"
-    Port = 9000,                // стандартный порт Minio - 9000, для Yandex.Objects указывать не нужно
+    EndPoint = "localhost",                     // Для Yandex.Objects это "storage.yandexcloud.net".
+    Port = 9000,                                // Стандартный порт Minio - 9000, для Yandex.Objects указывать не нужно.
     SecretKey = "ChangeMe123",
-    UseHttps = false,           // для Yandex.Objects укажите true
-    UseHttp2 = false            // Yandex.Objects позволяет работать по HTTP2, можете указать true
-})
+    UseHttps = false,                           // Для Yandex.Objects укажите true.
+    UseHttp2 = false,                           // Yandex.Objects позволяет работать по HTTP2, можете указать true.
+    BatchDeleteMode = BatchDeleteMode.Verbose   // Режим ответа S3 при пакетном удалении объектов: Verbose или Quiet.
+});
 ```
 Также, в конструктор клиента можно передать имплементацию интерфейса `IArrayPool`, которая позволяет тонко настроить переиспользование массивов клиента.
 
@@ -112,7 +113,7 @@ else {
 
 ```
 
-В коде клиента именно эту логику использует метод PutFileMultipart. Конкретную реализацию можно подсмотреть в нём.
+В коде клиента именно эту логику использует метод `PutFileMultipart`. Конкретную реализацию можно подсмотреть в нём.
 
 ### Получение файла
 
@@ -162,7 +163,7 @@ if (preSignedFileUrl != null) {
 string preSignedFileUrl = await storageClient.BuildFileUrl(fileName, expiration, cancellationToken);
 ```
 
-### Удаление
+### Удаление одного файла
 
 Удаление объекта из S3 происходит почти мгновенно. На самом деле в S3 хранилище просто ставится задача на удаление и
 клиенту возвращается результат. Кстати, если удалить файл, который не существует, то ответ будет такой же, как если бы
@@ -172,6 +173,21 @@ string preSignedFileUrl = await storageClient.BuildFileUrl(fileName, expiration,
 await storageClient.DeleteFile(fileName, cancellationToken);
 Console.WriteLine("Файл удалён, если он, конечно, существовал");
 ```
+
+### Пакетное удаление файлов
+
+Для удаления нескольких объектов за один HTTP-запрос (S3 `DeleteObjects`) можно воспользоваться методом пакетного удаления (до 1000 ключей за один запрос):
+
+```csharp
+var deleteResult = await storageClient.DeleteFiles(new[] { fileName1, fileName2 }, cancellationToken);
+
+if (deleteResult.HasErrors)
+{
+    Console.WriteLine($"Не удалось удалить {deleteResult.Errors.Count} файлов");
+}
+```
+
+Если передать более 1000 ключей, клиент автоматически разобьёт список на батчи по 1000 элементов.
 
 ## Измерение производительности и тестирование
 
@@ -185,6 +201,7 @@ Console.WriteLine("Файл удалён, если он, конечно, сущ�
 4. Свойство `BigFilePath` файла `appsettings.json` сейчас не заполнено. Его можно использовать для загрузки реального
    файла (больше 100МБ). Если свойство не заполнено, то тест сгенерирует случайную последовательность байт размером
    123МБ в памяти.
+5. Запустить бенчмарки можно следующим образом: `dotnet run -c Release --project src/Storage.Benchmark -- --filter *` (или указать конкретный класс, например `--filter *S3Benchmark*`).
 
 ## Вопросы
 

@@ -1,4 +1,3 @@
-﻿using BenchmarkDotNet.Running;
-using Storage.Benchmark;
+using BenchmarkDotNet.Running;
 
-BenchmarkRunner.Run<S3Benchmark>();
+BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);

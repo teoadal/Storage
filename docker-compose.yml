@@ -1,6 +1,6 @@
 services:
   minio:
-    image: quay.io/minio/minio
+    image: chainguard/minio
     command: server /data --console-address ":9090"
     expose:
       - "9000"
@@ -21,6 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    command: ["--filter", "*"]
 
 volumes:
   minio-data:
