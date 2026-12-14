@@ -57,7 +57,7 @@ public static class TestHelper
 	public static IContainer CreateContainer(bool run = true)
 	{
 		var container = new ContainerBuilder()
-			.WithImage("minio/minio:latest")
+			.WithImage("chainguard/minio:latest")
 			.WithEnvironment("MINIO_ROOT_USER", Username)
 			.WithEnvironment("MINIO_ROOT_PASSWORD", SecretKey)
 			.WithPortBinding(MinioInternalPort, true)
