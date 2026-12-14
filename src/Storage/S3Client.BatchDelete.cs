@@ -75,37 +75,46 @@ public sealed partial class S3Client
 
 		try
 		{
-			var encodedLength = Encoding.UTF8.GetBytes(xmlBody, payloadBytes);
-			var payloadSpan = payloadBytes.AsSpan(0, encodedLength);
-
-			var md5Hash = MD5.HashData(payloadSpan);
-			var payloadHash = HashHelper.GetPayloadHash(payloadSpan, ArrayPool);
-
-			using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(url, UriKind.Absolute));
-			using var content = new ByteArrayContent(payloadBytes, 0, encodedLength);
-			content.Headers.ContentType = new MediaTypeHeaderValue("application/xml") { CharSet = "utf-8" };
-			content.Headers.ContentMD5 = md5Hash;
-			request.Content = content;
-
-			using var response = await Send(request, payloadHash, ct).ConfigureAwait(false);
-			if (response.StatusCode != HttpStatusCode.OK)
+			var (request, payloadHash) = BuildDeleteRequest(url, xmlBody, payloadBytes);
+			using (request)
 			{
-				Errors.UnexpectedResult(response);
+				using var response = await Send(request, payloadHash, ct).ConfigureAwait(false);
+				if (response.StatusCode != HttpStatusCode.OK)
+				{
+					Errors.UnexpectedResult(response);
+				}
+
+				await using var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+				var (deleted, errs) = ParseDeleteResult(responseStream, _deleteMode);
+
+				return new BatchDeleteResult
+				{
+					Deleted = deleted,
+					Errors = errs
+				};
 			}
-
-			await using var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-			var (deleted, errs) = ParseDeleteResult(responseStream, _deleteMode);
-
-			return new BatchDeleteResult
-			{
-				Deleted = deleted,
-				Errors = errs
-			};
 		}
 		finally
 		{
 			ArrayPool.Return(payloadBytes);
 		}
+	}
+
+	private (HttpRequestMessage Request, string PayloadHash) BuildDeleteRequest(string url, string xmlBody, byte[] payloadBytes)
+	{
+		var encodedLength = Encoding.UTF8.GetBytes(xmlBody, payloadBytes);
+		var payloadSpan = payloadBytes.AsSpan(0, encodedLength);
+
+		var md5Hash = MD5.HashData(payloadSpan);
+		var payloadHash = HashHelper.GetPayloadHash(payloadSpan, ArrayPool);
+
+		var request = new HttpRequestMessage(HttpMethod.Post, new Uri(url, UriKind.Absolute));
+		var content = new ByteArrayContent(payloadBytes, 0, encodedLength);
+		content.Headers.ContentType = new MediaTypeHeaderValue("application/xml") { CharSet = "utf-8" };
+		content.Headers.ContentMD5 = md5Hash;
+		request.Content = content;
+
+		return (request, payloadHash);
 	}
 
 	private string BuildDeleteXml(IReadOnlyList<string> keys, int start, int end)
